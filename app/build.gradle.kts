@@ -1,5 +1,16 @@
+@file:Suppress("DEPRECATION")
+
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
+}
+
+val localProperties = Properties().apply {
+    val localPropertiesFile = rootProject.file("local.properties")
+    if (localPropertiesFile.exists()) {
+        load(localPropertiesFile.inputStream())
+    }
 }
 
 android {
@@ -11,7 +22,7 @@ android {
         minSdk = 24
         targetSdk = 37
         versionCode = 68
-        versionName = "5.3"
+        versionName = "4.13"
         javaCompileOptions {
             annotationProcessorOptions {
                 arguments += mapOf(
@@ -23,15 +34,20 @@ android {
         }
     }
 
-    val releaseKeystore = rootProject.file("keystore.jks")
+    // val releaseKeystore = rootProject.file("keystore.jks")
 
     signingConfigs {
         create("release") {
-            if (releaseKeystore.exists()) {
-                keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: ""
-                keyPassword = System.getenv("RELEASE_KEY_PWD") ?: ""
-                storeFile = releaseKeystore
-                storePassword = System.getenv("RELEASE_KEY_STORE_PWD") ?: ""
+            val keystorePath = System.getenv("KEYSTORE_PATH")
+                ?: localProperties.getProperty("KEYSTORE_PATH", "")
+            if (keystorePath.isNotEmpty()) {
+                storeFile = file(keystorePath)
+                storePassword =  System.getenv("KEYSTORE_PASSWORD")
+                    ?: localProperties.getProperty("KEYSTORE_PASSWORD", "")
+                keyAlias = System.getenv("KEY_ALIAS")
+                    ?: localProperties.getProperty("KEY_ALIAS", "")
+                keyPassword = System.getenv("KEY_PASSWORD")
+                    ?: localProperties.getProperty("KEY_PASSWORD", "")
             }
             enableV1Signing = false
             enableV2Signing = true
@@ -45,8 +61,8 @@ android {
             isShrinkResources = true
             // Without the keystore the release build stays unsigned instead of failing,
             // so a fresh clone can still be built.
-            if (releaseKeystore.exists())
-                signingConfig = signingConfigs.getByName("release")
+            // if (releaseKeystore.exists())
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
